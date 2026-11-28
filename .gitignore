@@ -1,0 +1,14 @@
+# Systeembestanden
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Python (tools/)
+__pycache__/
+*.pyc
+
+# Lokale instellingen van Claude Code
+.claude/settings.local.json
+
+# Echte tuinplannen horen niet in de (publieke) repository
+*.tuinplan.json

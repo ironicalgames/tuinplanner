@@ -1,0 +1,96 @@
+/* Tuinplan: modus-schakelaar, plan-werkbalk, panelen, hover-kaartje */
+
+.mode-switch { display: flex; gap: 4px; padding: 3px; background: var(--bg-deep); border-radius: 14px; flex: none; }
+.mode-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 48px; padding: 0 12px; border: 0; border-radius: 11px;
+  background: transparent; color: var(--ink-soft); font: 600 15px var(--sans); cursor: pointer; white-space: nowrap;
+}
+.mode-btn[aria-pressed="true"] { background: var(--paper); color: var(--green-dark); box-shadow: var(--shadow); }
+.mode-btn .chevron { opacity: .7; }
+#plan-name { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+
+.garden-tools, .plan-tools { display: flex; align-items: center; gap: 14px; flex: none; }
+.plan-tools { gap: 10px; }
+.plan-tools .tool-group, .plan-tools > .tool { flex: none; }
+.plan-tools > .tool { background: var(--bg-deep); }
+.plan-tools > .tool[aria-pressed="true"] { background: var(--paper); }
+.btn-add { min-height: 48px; }
+.btn-add[aria-pressed="true"] { background: var(--green-dark); }
+.recent-group { display: flex; gap: 6px; }
+.swatch.round { border-radius: 50%; }
+
+/* Menu met plannen */
+.plan-menu {
+  position: fixed; z-index: 40; min-width: 250px; max-width: calc(100vw - 16px); padding: 6px;
+  background: var(--paper); border-radius: 14px; box-shadow: 0 10px 40px rgba(40, 30, 10, .25);
+}
+.menu-title { padding: 6px 12px 4px; font-size: 12px; font-weight: 600; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .04em; }
+.menu-item {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 12px;
+  border: 0; border-radius: 10px; background: none; text-align: left;
+  font: 500 15px var(--sans); color: var(--ink); cursor: pointer;
+}
+.menu-item:active, .menu-item[aria-checked="true"] { background: var(--green-soft); }
+@media (hover: hover) { .menu-item:hover { background: var(--bg); } }
+.menu-item.danger { color: var(--terracotta); }
+.menu-check { width: 18px; flex: none; color: var(--green-dark); font-weight: 700; }
+.menu-meta { margin-left: auto; font-size: 13px; color: var(--ink-soft); }
+.plan-menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
+
+/* Plan op het tekenvlak */
+.elements.as-background { opacity: .8; }
+.pl { cursor: move; }
+.pl-label { font-size: 12px; }
+
+/* Paneel "Toevoegen" */
+.search-small { min-height: 44px; border-radius: 12px; flex: none; }
+.picker-tabs { flex: none; }
+.picker-tabs .tab { min-height: 36px; padding: 0 12px; font-size: 14px; }
+.picker-list { display: flex; flex-direction: column; gap: 6px; }
+.picker-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px; text-align: left;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink);
+  font: inherit; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.picker-item.active { border-color: var(--green); background: var(--green-soft); box-shadow: 0 0 0 1px var(--green) inset; }
+.picker-thumb { width: 64px; height: 48px; flex: none; border-radius: 8px; overflow: hidden; background: var(--bg-deep); }
+.picker-thumb svg, .picker-thumb img, .pi-photo svg, .pi-photo img, .hover-photo svg, .hover-photo img {
+  width: 100%; height: 100%; display: block; object-fit: cover; pointer-events: none;
+}
+.picker-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.picker-name { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker-meta { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-soft); }
+.color-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px rgba(0, 0, 0, .15); }
+
+.drag-ghost {
+  position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none;
+  border-radius: 50%; opacity: .6; border: 2px solid rgba(0, 0, 0, .25);
+}
+.drag-ghost.rect { border-radius: 6px; }
+
+/* Paneel met geselecteerd element */
+.pi-photo { aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; background: var(--bg-deep); }
+.pi-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.pi-desc { font-size: 14px; line-height: 1.5; margin: 8px 0 0; color: var(--ink); }
+#pi-body .lib-facts { margin-top: 8px; }
+
+/* Kaartje bij muis boven een element */
+.hover-card {
+  position: absolute; left: 0; top: 0; z-index: 5; width: 220px; pointer-events: none;
+  background: var(--paper); border-radius: 12px; box-shadow: 0 8px 28px rgba(40, 30, 10, .22); overflow: hidden;
+}
+.hover-photo { aspect-ratio: 16 / 10; background: var(--bg-deep); }
+.hover-text { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px 10px; font-size: 13px; color: var(--ink-soft); }
+.hover-text strong { font-size: 15px; color: var(--ink); }
+
+.empty-plan {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: calc(100% - 32px);
+  padding: 20px 24px; border-radius: 18px; background: var(--paper); box-shadow: var(--shadow); text-align: center;
+}
+.empty-plan p { margin: 0 0 12px; font-family: var(--serif); font-size: 18px; }
+
+@media (max-width: 760px) {
+  #plan-name { max-width: 110px; }
+  .mode-btn { padding: 0 10px; }
+}

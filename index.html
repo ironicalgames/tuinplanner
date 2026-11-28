@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tuinplanner</title>
+  <meta name="theme-color" content="#f6f1e7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Tuinplanner">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/library.css">
+  <link rel="stylesheet" href="css/plan.css">
+  <link rel="stylesheet" href="css/overview.css">
+</head>
+<body>
+
+  <!-- ============ Overzicht: mijn tuinen ============ -->
+  <section id="home-view" class="view">
+    <header class="home-header">
+      <div class="brand">
+        <img src="icons/icon.svg" alt="" class="brand-icon">
+        <h1>Mijn tuinen</h1>
+      </div>
+      <div class="home-actions">
+        <button class="btn" id="btn-plans" type="button">
+          <svg class="ico" viewBox="0 0 24 24"><circle cx="8" cy="9" r="3.5"/><circle cx="16" cy="15" r="4.5"/><circle cx="16.5" cy="6" r="2"/></svg>
+          Plannen
+        </button>
+        <button class="btn" id="btn-library" type="button">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M12 21c-4-3-8-3-9-3V5c1 0 5 0 9 3 4-3 8-3 9-3v13c-1 0-5 0-9 3zM12 8v13"/></svg>
+          Bibliotheek
+        </button>
+        <button class="btn" id="btn-open-file" type="button">Open bestand</button>
+        <button class="btn btn-primary" id="btn-new-garden" type="button">Nieuwe tuin</button>
+      </div>
+    </header>
+
+    <main class="home-main">
+      <div id="garden-list" class="garden-list"></div>
+      <div id="empty-state" class="empty-state" hidden>
+        <img src="icons/icon.svg" alt="" class="empty-icon">
+        <h2>Nog geen tuinen</h2>
+        <p>Begin met een nieuwe tuin, of open een tuin die je eerder als bestand bewaard hebt.</p>
+        <button class="btn btn-primary btn-large" id="btn-new-garden-empty" type="button">Maak je eerste tuin</button>
+      </div>
+    </main>
+  </section>
+
+  <!-- ============ Tuin tekenen ============ -->
+  <section id="editor-view" class="view" hidden>
+    <header class="topbar">
+      <button class="btn btn-ghost" id="btn-back" type="button" aria-label="Terug naar mijn tuinen">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+        <span class="hide-narrow">Mijn tuinen</span>
+      </button>
+      <div class="topbar-title">
+        <button class="title-button" id="btn-garden-settings" type="button" title="Naam en afmetingen van de tuin">
+          <span id="garden-title"></span>
+          <svg class="ico ico-small" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>
+        </button>
+        <span id="save-status" class="save-status"></span>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-ghost btn-icon" id="btn-undo" type="button" aria-label="Ongedaan maken" title="Ongedaan maken">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>
+        </button>
+        <button class="btn btn-ghost btn-icon" id="btn-redo" type="button" aria-label="Opnieuw" title="Opnieuw">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg>
+        </button>
+        <button class="btn btn-primary" id="btn-save-file" type="button">
+          <span class="dirty-dot" aria-hidden="true"></span>Bewaar plan
+        </button>
+      </div>
+    </header>
+
+    <nav class="toolbar" aria-label="Gereedschap">
+      <button class="tool contents-toggle" id="btn-contents" type="button" aria-label="Inhoud tonen of verbergen" title="Wat staat er al in?">
+        <svg class="ico" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v16"/></svg>
+        <span>Inhoud</span>
+      </button>
+      <div class="mode-switch" role="group" aria-label="Wat wil je aanpassen?">
+        <button class="mode-btn" id="btn-mode-garden" type="button" title="De vaste elementen van de tuin aanpassen">
+          <svg class="ico" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg>
+          <span>Tuin</span>
+        </button>
+        <button class="mode-btn" id="btn-mode-plan" type="button" aria-haspopup="menu" title="Plannen">
+          <svg class="ico" viewBox="0 0 24 24"><circle cx="8" cy="9" r="3.5"/><circle cx="16" cy="15" r="4.5"/><circle cx="16.5" cy="6" r="2"/></svg>
+          <span id="plan-name">Plan</span>
+          <svg class="ico ico-small chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+      </div>
+
+      <div class="plan-tools" id="plan-tools" hidden>
+        <button class="tool" data-tool="select" type="button" aria-label="Selecteren en verschuiven">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M6 3l12 9-6 1 3 7-3 1-3-7-3 4z"/></svg>
+          <span>Kies</span>
+        </button>
+        <button class="btn btn-primary btn-add" id="btn-picker" type="button">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+          Toevoegen
+        </button>
+        <div class="recent-group" id="recent-chips" role="group" aria-label="Laatst gebruikt"></div>
+      </div>
+
+      <div class="garden-tools" id="garden-tools">
+      <div class="tool-group" role="group" aria-label="Vorm">
+        <button class="tool" data-tool="select" type="button" aria-label="Selecteren en verschuiven">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M6 3l12 9-6 1 3 7-3 1-3-7-3 4z"/></svg>
+          <span>Kies</span>
+        </button>
+        <button class="tool" data-tool="rect" type="button">
+          <svg class="ico" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1"/></svg>
+          <span>Rechthoek</span>
+        </button>
+        <button class="tool" data-tool="ellipse" type="button">
+          <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>
+          <span>Cirkel</span>
+        </button>
+        <button class="tool" data-tool="polygon" type="button">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M5 18l2-11 7 3 5-4 0 13z"/></svg>
+          <span>Vrije vorm</span>
+        </button>
+      </div>
+      <div class="kind-group" id="kind-chips" role="group" aria-label="Soort"></div>
+      </div>
+    </nav>
+
+    <div class="plan-menu" id="plan-menu" role="menu" hidden></div>
+
+    <div class="workspace">
+      <aside class="contents" id="contents" hidden>
+        <div class="inspector-head">
+          <h2 id="contents-title">Inhoud</h2>
+          <button class="btn btn-ghost btn-icon" id="contents-close" type="button" aria-label="Inhoud verbergen">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+          </button>
+        </div>
+        <p class="contents-summary" id="contents-summary"></p>
+        <div class="contents-list" id="contents-list"></div>
+      </aside>
+      <div class="canvas-wrap" id="canvas-wrap">
+        <svg id="canvas" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div class="zoom-controls">
+          <button class="btn btn-icon btn-float" id="btn-zoom-in" type="button" aria-label="Inzoomen">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+          <button class="btn btn-icon btn-float" id="btn-zoom-out" type="button" aria-label="Uitzoomen">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14"/></svg>
+          </button>
+          <button class="btn btn-icon btn-float" id="btn-zoom-fit" type="button" aria-label="Hele tuin tonen" title="Hele tuin tonen">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+          </button>
+        </div>
+        <div class="hint" id="hint" hidden>
+          <span id="hint-text"></span>
+          <div class="hint-actions" id="hint-actions"></div>
+        </div>
+        <div class="hover-card" id="hover-card" hidden></div>
+        <div class="empty-plan" id="empty-plan" hidden>
+          <p>Dit plan is nog leeg.</p>
+          <button class="btn btn-primary" id="btn-empty-add" type="button">Voeg planten toe uit de bibliotheek</button>
+        </div>
+      </div>
+
+      <!-- Toevoegen uit de bibliotheek -->
+      <aside class="inspector picker" id="picker" hidden>
+        <div class="inspector-head">
+          <h2>Toevoegen</h2>
+          <button class="btn btn-ghost btn-icon" id="picker-close" type="button" aria-label="Sluiten">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+        <div class="picker-search-row">
+          <label class="search search-small">
+            <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+            <input type="search" id="picker-search" placeholder="Zoek in de bibliotheek…" autocomplete="off" aria-label="Zoeken">
+          </label>
+          <button class="btn btn-icon filter-btn" id="picker-filter" type="button" aria-label="Filter" title="Filter">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+            <span class="badge" id="picker-filter-count" hidden></span>
+          </button>
+        </div>
+        <div class="lib-tabs picker-tabs" id="picker-tabs" role="group" aria-label="Categorie"></div>
+        <p class="field-help" id="picker-help">Tik op een element en daarna in de tuin. Met de muis kan je ook slepen.</p>
+        <div class="picker-list" id="picker-list"></div>
+      </aside>
+
+      <!-- Geselecteerd element in het plan -->
+      <aside class="inspector plan-inspector" id="plan-inspector" hidden>
+        <div class="inspector-head">
+          <h2 id="pi-title"></h2>
+          <button class="btn btn-ghost btn-icon" id="pi-close" type="button" aria-label="Sluiten">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+        <div id="pi-body"></div>
+        <div class="field-row" id="pi-size-row">
+          <label class="field">
+            <span id="pi-w-label">Breedte (m)</span>
+            <input type="number" id="pi-w" inputmode="decimal" min="0.05" step="0.05">
+          </label>
+          <label class="field" id="pi-h-field">
+            <span>Diepte (m)</span>
+            <input type="number" id="pi-h" inputmode="decimal" min="0.05" step="0.05">
+          </label>
+        </div>
+        <p class="field-help" id="pi-size-help"></p>
+        <div class="insp-buttons">
+          <button class="btn" id="pi-library" type="button">Bekijk in bibliotheek</button>
+          <button class="btn" id="pi-duplicate" type="button">Dupliceer</button>
+          <button class="btn" id="pi-place-more" type="button">Nog eentje plaatsen</button>
+          <button class="btn btn-danger" id="pi-delete" type="button">Verwijder</button>
+        </div>
+      </aside>
+
+      <aside class="inspector" id="inspector" hidden>
+        <div class="inspector-head">
+          <h2 id="insp-title">Vorm</h2>
+          <button class="btn btn-ghost btn-icon" id="insp-close" type="button" aria-label="Sluiten">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+        <label class="field">
+          <span>Naam</span>
+          <input type="text" id="insp-name" autocomplete="off" placeholder="bv. Rozenborder">
+        </label>
+        <div class="field">
+          <span>Soort</span>
+          <select id="insp-kind"></select>
+        </div>
+        <div class="field-row" id="insp-size-row">
+          <label class="field">
+            <span id="insp-w-label">Breedte (m)</span>
+            <input type="number" id="insp-w" inputmode="decimal" min="0.1" step="0.1">
+          </label>
+          <label class="field">
+            <span id="insp-h-label">Diepte (m)</span>
+            <input type="number" id="insp-h" inputmode="decimal" min="0.1" step="0.1">
+          </label>
+        </div>
+        <div class="field-row" id="insp-pos-row">
+          <label class="field">
+            <span>Van links (m)</span>
+            <input type="number" id="insp-x" inputmode="decimal" step="0.1">
+          </label>
+          <label class="field">
+            <span>Van boven (m)</span>
+            <input type="number" id="insp-y" inputmode="decimal" step="0.1">
+          </label>
+        </div>
+        <p class="insp-area" id="insp-area"></p>
+        <div class="insp-buttons">
+          <button class="btn" id="insp-duplicate" type="button">Dupliceer</button>
+          <button class="btn" id="insp-front" type="button">Naar voren</button>
+          <button class="btn" id="insp-back" type="button">Naar achteren</button>
+          <button class="btn btn-danger" id="insp-delete" type="button">Verwijder</button>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============ Bibliotheek ============ -->
+  <section id="library-view" class="view" hidden>
+    <header class="home-header">
+      <div class="brand">
+        <button class="btn btn-ghost btn-icon" id="lib-back" type="button" aria-label="Terug naar mijn tuinen">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <h1>Bibliotheek</h1>
+      </div>
+      <div class="home-actions">
+        <button class="btn btn-primary" id="lib-new" type="button">Nieuw element</button>
+      </div>
+    </header>
+    <div class="lib-controls">
+      <label class="search">
+        <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+        <input type="search" id="lib-search" placeholder="Zoek op naam, kenmerk, maand…" autocomplete="off" aria-label="Zoeken">
+      </label>
+      <div class="lib-toolbar">
+        <div class="lib-tabs" id="lib-tabs" role="group" aria-label="Categorie"></div>
+        <div class="lib-toolbar-right">
+          <button class="btn filter-btn" id="lib-filter" type="button">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+            <span>Filter</span><span class="badge" id="lib-filter-count" hidden></span>
+          </button>
+          <div class="view-switch" role="group" aria-label="Weergave">
+            <button class="view-btn" data-view="large" type="button" aria-label="Grote weergave" title="Groot">
+              <svg class="ico" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg>
+            </button>
+            <button class="view-btn" data-view="compact" type="button" aria-label="Compacte weergave" title="Compact">
+              <svg class="ico" viewBox="0 0 24 24"><rect x="4" y="5" width="4" height="3" rx=".5"/><rect x="4" y="10.5" width="4" height="3" rx=".5"/><rect x="4" y="16" width="4" height="3" rx=".5"/><path d="M11 6.5h9M11 12h9M11 17.5h9"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="filter-summary" id="lib-filter-summary" hidden>
+        <span id="lib-filter-text"></span>
+        <button class="btn btn-small btn-ghost" id="lib-filter-clear" type="button">Wis filters</button>
+      </div>
+      <p class="lib-status" id="lib-status"></p>
+    </div>
+    <main class="home-main">
+      <div id="lib-list" class="lib-list"></div>
+      <p id="lib-empty" class="lib-empty" hidden>Niets gevonden. Probeer een ander woord of een andere categorie.</p>
+    </main>
+  </section>
+
+  <dialog id="lib-dialog" class="dialog sheet"></dialog>
+  <dialog id="filter-dialog" class="dialog sheet"></dialog>
+
+  <!-- ============ Overzicht van alle plannen ============ -->
+  <section id="plans-view" class="view" hidden>
+    <header class="home-header">
+      <div class="brand">
+        <button class="btn btn-ghost btn-icon" id="plans-back" type="button" aria-label="Terug naar mijn tuinen">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <h1>Plannen</h1>
+      </div>
+      <div class="home-actions">
+        <button class="btn btn-primary" id="plans-new" type="button">Nieuw plan</button>
+      </div>
+    </header>
+    <div class="lib-controls">
+      <div class="lib-tabs" id="plans-tabs" role="group" aria-label="Tuin"></div>
+    </div>
+    <main class="home-main">
+      <div id="plans-list" class="garden-list"></div>
+      <div id="plans-empty" class="empty-state" hidden>
+        <h2>Nog geen plannen</h2>
+        <p id="plans-empty-text">Maak een plan om planten en materialen in je tuin te zetten.</p>
+        <button class="btn btn-primary btn-large" id="plans-new-empty" type="button">Maak een plan</button>
+      </div>
+    </main>
+  </section>
+
+  <!-- ============ Dialoogvensters ============ -->
+  <dialog id="dialog" class="dialog">
+    <form method="dialog" id="dialog-form">
+      <h2 id="dialog-title"></h2>
+      <div id="dialog-body"></div>
+      <div class="dialog-buttons" id="dialog-buttons"></div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
