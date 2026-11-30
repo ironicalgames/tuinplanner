@@ -106,6 +106,9 @@ Dit is het grootste risico van het project. Haar tuinplan kwijtraken = project m
 - Klein beginnen; elke stap moet bruikbaar zijn voor ze verdergaat.
 - De oude methode van de gebruikster blijft bestaan tot de app zich bewezen heeft.
 - Bij elke wijziging aan opslag of bestandsformaat: expliciet nadenken over bestaande plannen (migratie, geen dataverlies).
+- ⚠️ **Bij elke wijziging aan app-bestanden (HTML/CSS/JS/iconen): `CACHE_VERSION` in `service-worker.js`
+  verhogen** (bv. `tuinplanner-v5` → `tuinplanner-v6`), in dezelfde commit. Anders blijft de geïnstalleerde
+  app op iPad en Mac de oude versie uit de cache tonen. Nieuwe bestanden ook toevoegen aan de `FILES`-lijst.
 
 ## Testen
 

@@ -2,7 +2,7 @@
 // ⚠️ Verhoog CACHE_VERSION bij elke nieuwe versie die je online zet,
 //    anders blijven toestellen de oude bestanden gebruiken.
 
-const CACHE_VERSION = 'tuinplanner-v5';
+const CACHE_VERSION = 'tuinplanner-v11';
 
 const FILES = [
   './',
@@ -12,6 +12,7 @@ const FILES = [
   './css/library.css',
   './css/plan.css',
   './css/overview.css',
+  './css/scene.css',
   './js/main.js',
   './js/model.js',
   './js/storage.js',
@@ -27,11 +28,13 @@ const FILES = [
   './js/catalog-helper.js',
   './js/catalog-plants.js',
   './js/catalog-woody.js',
+  './js/catalog-own.js',
   './js/library-view.js',
   './js/illustrations.js',
   './js/plan-ui.js',
   './js/plans-view.js',
   './js/contents-ui.js',
+  './js/scene-view.js',
   './js/library-filter.js',
   './icons/icon.svg',
   './icons/apple-touch-icon.png',

@@ -9,6 +9,7 @@ import { getLibrary, getLibraryForFile, mergeLibrary, ensureLibrarySeeded, markL
 import { createPlanUI } from './plan-ui.js';
 import { createLibraryView } from './library-view.js';
 import { createPlansView } from './plans-view.js';
+import { createSceneView } from './scene-view.js';
 import { createContentsUI } from './contents-ui.js';
 import { showDialog, confirmDialog, alertDialog, gardenFormDialog, toast, toast as showToast, relativeTime, fullDateTime, daysSince } from './ui.js';
 
@@ -385,6 +386,7 @@ const editor = new Editor({
   onTool: () => updateToolButtons(),
   getItem: id => library.map.get(id) || null,
   onHover: (pl, x, y) => planUI.hover(pl, x, y),
+  onHeightFilterCleared: item => toast(`"${item.name}" valt buiten de gekozen hoogte. Alle planten worden weer getoond.`, 5000),
 });
 
 const planUI = createPlanUI({
@@ -397,6 +399,19 @@ const planUI = createPlanUI({
   onUiState: ui => { if (state.record) { state.record.ui = ui; scheduleSave(); } },
   onUpdate: () => contentsUI.update(),
 });
+
+// Bekijk: de tuin als illustratie, per maand (alleen kijken).
+const sceneUI = createSceneView({
+  getItem: id => library.map.get(id) || null,
+  onClose: () => { if (state.record) { editor.setActive(true); editor.render(); } },
+});
+
+function openScene() {
+  if (!state.record) return;
+  const plan = editor.mode === 'plan' ? editor.plan : planUI.latestPlan();
+  editor.setActive(false);
+  sceneUI.show(state.record.garden, plan);
+}
 
 const contentsUI = createContentsUI({ editor, getItem: id => library.map.get(id) || null });
 
@@ -467,12 +482,17 @@ function updateToolButtons() {
   planUI.update();
 }
 
+// Soort (bed, gazon, pad…): één knop in de werkbalk die een keuzemenu met tegels opent.
+// Zo past de werkbalk op de iPad zonder dat ze opzij moet scrollen.
+const kindMenu = $('kind-menu');
+const kindBtn = $('btn-kind');
+
 function buildKindChips() {
-  const wrap = $('kind-chips');
   for (const [key, k] of Object.entries(ELEMENT_KINDS)) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'chip';
+    b.className = 'kind-option';
+    b.setAttribute('role', 'menuitemradio');
     b.dataset.kind = key;
     const sw = document.createElement('span');
     sw.className = 'swatch';
@@ -481,21 +501,45 @@ function buildKindChips() {
     const label = document.createElement('span');
     label.textContent = k.label;
     b.append(sw, label);
-    b.addEventListener('click', () => editor.setKind(key));
-    wrap.appendChild(b);
+    b.addEventListener('click', () => { editor.setKind(key); closeKindMenu(); });
+    kindMenu.appendChild(b);
 
     const opt = document.createElement('option');
     opt.value = key;
     opt.textContent = k.label;
     inspector.kind.appendChild(opt);
   }
+  kindBtn.addEventListener('click', () => (kindMenu.hidden ? openKindMenu() : closeKindMenu()));
+  document.addEventListener('pointerdown', e => {
+    if (!kindMenu.hidden && !kindMenu.contains(e.target) && !kindBtn.contains(e.target)) closeKindMenu();
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeKindMenu(); });
+}
+
+function openKindMenu() {
+  const r = kindBtn.getBoundingClientRect();
+  kindMenu.hidden = false;
+  const w = kindMenu.offsetWidth;
+  kindMenu.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+  kindMenu.style.top = (r.bottom + 6) + 'px';
+  kindBtn.setAttribute('aria-expanded', 'true');
+}
+
+function closeKindMenu() {
+  kindMenu.hidden = true;
+  kindBtn.setAttribute('aria-expanded', 'false');
 }
 
 function updateKindChips() {
   const sel = editor.getSelected();
   const current = sel ? sel.kind : editor.kind;
-  for (const b of document.querySelectorAll('#kind-chips .chip')) {
-    b.setAttribute('aria-pressed', String(b.dataset.kind === current));
+  const k = ELEMENT_KINDS[current] || ELEMENT_KINDS.bed;
+  const sw = $('kind-swatch');
+  sw.style.background = k.fill;
+  sw.style.borderColor = k.stroke;
+  $('kind-label').textContent = k.label;
+  for (const b of kindMenu.querySelectorAll('.kind-option')) {
+    b.setAttribute('aria-checked', String(b.dataset.kind === current));
   }
   if (editor.tool !== 'select') editor.updateHint();
 }
@@ -568,11 +612,33 @@ function bindInspector() {
 async function editGardenSettings() {
   const g = state.record.garden;
   const v = await gardenFormDialog({
-    title: 'Tuin aanpassen', okLabel: 'Bewaar',
+    title: 'Naam en afmetingen', okLabel: 'Bewaar', editing: true,
     name: g.name, widthM: toM(g.width), depthM: toM(g.depth),
   });
   if (!v || !(v.widthCm > 0) || !(v.depthCm > 0)) return;
-  editor.updateGardenProps({ name: v.name || g.name, width: v.widthCm, depth: v.depthCm });
+  // Komt er ruimte bij (of gaat er af) links of bovenaan, dan schuift alles mee.
+  const dx = v.widthSide === 'start' ? v.widthCm - g.width : 0;
+  const dy = v.depthSide === 'start' ? v.depthCm - g.depth : 0;
+
+  const out = editor.countOutside(v.widthCm, v.depthCm, dx, dy);
+  const before = editor.countOutside(g.width, g.depth);
+  const newOut = {
+    elements: Math.max(0, out.elements - before.elements),
+    placements: Math.max(0, out.placements - before.placements),
+  };
+  if (newOut.elements || newOut.placements) {
+    const parts = [];
+    if (newOut.elements) parts.push(newOut.elements === 1 ? '1 vorm' : `${newOut.elements} vormen`);
+    if (newOut.placements) parts.push(newOut.placements === 1 ? '1 plant' : `${newOut.placements} planten`);
+    const ok = await confirmDialog(
+      'Kleiner maken?',
+      `Daardoor vallen ${parts.join(' en ')} (deels) buiten de tuin. Er gaat niets verloren: ` +
+      'ze blijven staan en je kan ze terugschuiven, of "Ongedaan maken" gebruiken.',
+      'Toch aanpassen',
+    );
+    if (!ok) return;
+  }
+  editor.updateGardenProps({ name: v.name || g.name, width: v.widthCm, depth: v.depthCm, dx, dy });
 }
 
 // ======================================================================
@@ -587,6 +653,8 @@ function bindButtons() {
   $('btn-plans').addEventListener('click', showPlans);
   $('btn-back').addEventListener('click', showHome);
   $('btn-garden-settings').addEventListener('click', editGardenSettings);
+  $('btn-garden-size').addEventListener('click', editGardenSettings);
+  $('btn-scene').addEventListener('click', openScene);
   $('btn-undo').addEventListener('click', () => editor.undo());
   $('btn-redo').addEventListener('click', () => editor.redo());
   $('btn-save-file').addEventListener('click', async () => {

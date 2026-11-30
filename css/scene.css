@@ -1,0 +1,77 @@
+/* Bekijk: de tuin als illustratie, per maand */
+
+#scene-view {
+  position: fixed; inset: 0; z-index: 30;
+  display: flex; flex-direction: column;
+  background: var(--bg);
+  padding-left: var(--safe-left); padding-right: var(--safe-right);
+}
+.scene-title { font: 600 18px var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.scene-viewswitch { display: flex; gap: 4px; padding: 3px; background: var(--bg-deep); border-radius: 14px; flex: none; }
+.scene-viewswitch .mode-btn { min-height: 44px; }
+
+.scene-controls {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px;
+  padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--bg);
+}
+.scene-months { display: flex; align-items: center; gap: 4px; flex: 1 1 420px; }
+.scene-slider { flex: 1; display: flex; flex-direction: column; gap: 0; padding: 0 4px; }
+.scene-slider input { width: 100%; height: 34px; margin: 0; accent-color: var(--green); }
+.scene-ticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-soft); padding: 0 2px; }
+#scene-play { background: var(--green); border-color: var(--green); color: #fff; flex: none; }
+#scene-play .ico-pause { display: none; }
+#scene-play[aria-pressed="true"] .ico-play { display: none; }
+#scene-play[aria-pressed="true"] .ico-pause { display: inline; }
+#scene-play .ico-play path { fill: currentColor; }
+
+.scene-options { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.scene-front-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.scene-front-opts[hidden], .scene-select[hidden] { display: none; }
+.scene-seg { display: flex; gap: 3px; padding: 3px; background: var(--bg-deep); border-radius: 12px; }
+.scene-seg button {
+  min-height: 40px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent;
+  color: var(--ink-soft); font: 600 14px var(--sans); cursor: pointer; white-space: nowrap;
+}
+.scene-seg button[aria-pressed="true"] { background: var(--paper); color: var(--green-dark); box-shadow: var(--shadow); }
+.scene-select { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink-soft); }
+.scene-select select {
+  min-height: 44px; padding: 0 30px 0 12px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--paper); color: var(--ink); font: 16px var(--sans);
+  -webkit-appearance: none; appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink-soft) 50%), linear-gradient(135deg, var(--ink-soft) 50%, transparent 50%);
+  background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%; background-size: 5px 5px; background-repeat: no-repeat;
+}
+
+.scene-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; padding: 10px 16px 6px; }
+.scene-head h2 { font-size: 28px; line-height: 1.1; }
+.scene-head p { margin: 0; font-size: 14px; color: var(--ink-soft); flex: 1 1 280px; }
+
+.scene-stage {
+  position: relative; flex: 1; min-height: 0;
+  margin: 0 12px calc(12px + var(--safe-bottom)); border-radius: 16px; overflow: hidden;
+  background: #e6dcc6;
+}
+#scene-svg {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none;
+}
+.scene-stage g[data-i] { cursor: pointer; }
+
+.scene-info {
+  position: absolute; left: 12px; bottom: 12px; max-width: min(460px, calc(100% - 24px));
+  display: flex; gap: 12px; align-items: flex-start;
+  padding: 10px; background: var(--paper); border-radius: 16px; box-shadow: 0 8px 30px rgba(40, 30, 10, .25);
+}
+.scene-info-pic { width: 96px; height: 72px; flex: none; border-radius: 10px; overflow: hidden; background: var(--bg); }
+.scene-info-pic svg { width: 100%; height: 100%; display: block; }
+.scene-info-text { flex: 1; min-width: 0; }
+.scene-info-text h3 { font-size: 18px; }
+.scene-info-text p { margin: 2px 0 0; font-size: 14px; }
+.scene-info-latin { font-style: italic; color: var(--ink-soft); }
+.scene-info-now { color: var(--green-dark); font-weight: 600; }
+
+@media (max-width: 760px) {
+  .scene-head h2 { font-size: 22px; }
+  .scene-ticks span:nth-child(even) { visibility: hidden; }
+  .scene-viewswitch .mode-btn { padding: 0 10px; font-size: 14px; }
+}

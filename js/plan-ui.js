@@ -9,6 +9,7 @@ import { CATEGORIES, LIVING, formatCm } from './library-model.js';
 import { createPlan, copyPlan, suggestPlanName } from './model.js';
 import { showDialog, confirmDialog, toast } from './ui.js';
 import { normalizeText, safeColor } from './util.js';
+import { inHeightRange } from './editor.js';
 import { createFilter, matchesFilter, filterCount, openFilterDialog } from './library-filter.js';
 
 const $ = id => document.getElementById(id);
@@ -381,6 +382,109 @@ export function createPlanUI({ editor, getGarden, getLibraryItems, getItem, open
   // Alles bijwerken
   // ======================================================================
 
+  // ======================================================================
+  // Hoogtefilter: alleen planten van een bepaalde hoogte tonen
+  // ======================================================================
+
+  const HEIGHT_PRESETS = [
+    { min: 0, max: 40, label: 'Tot 40 cm', hint: 'bodembedekkers, bollen' },
+    { min: 40, max: 60, label: '40 – 60 cm', hint: 'lage vaste planten' },
+    { min: 60, max: 150, label: '60 cm – 1,5 m', hint: 'hoge vaste planten' },
+    { min: 150, max: 300, label: '1,5 – 3 m', hint: 'struiken' },
+    { min: 300, max: Infinity, label: 'Vanaf 3 m', hint: 'bomen' },
+  ];
+  // Vaste keuzes: ondergrens niet inbegrepen (behalve bij 0), zodat een plant van 60 cm
+  // alleen onder "40 – 60 cm" valt en niet ook onder "60 cm – 1,5 m".
+  const presetFilter = p => ({ min: p.min, max: p.max, above: p.min > 0 });
+  const heightMenu = $('height-menu');
+  const heightBtn = $('btn-height');
+
+  function heightLabel(f) {
+    if (!f) return 'Alle planten';
+    const p = f.above && HEIGHT_PRESETS.find(x => x.min === f.min && x.max === f.max);
+    if (p) return p.label;
+    if (f.max === Infinity) return `Vanaf ${formatCm(f.min)}`;
+    if (f.min <= 0) return `Tot ${formatCm(f.max)}`;
+    return `${formatCm(f.min)} – ${formatCm(f.max)}`;
+  }
+
+  // Hoeveel planten in dit plan zouden met deze filter zichtbaar zijn?
+  function countFor(f) {
+    let n = 0;
+    for (const pl of editor.plan ? editor.plan.placements : []) {
+      const hgt = editor.placementHeight(pl);
+      if (hgt == null) continue;
+      if (!f || inHeightRange(hgt, f)) n++;
+    }
+    return n;
+  }
+
+  function setHeight(f) {
+    editor.setHeightFilter(f);
+    closeHeightMenu();
+    update();
+  }
+
+  function openHeightMenu() {
+    const cur = editor.heightFilter;
+    const same = (a, b) => a && b && a.min === b.min && a.max === b.max && !!a.above === !!b.above;
+    const item = (f, label, hint) => h('button', {
+      type: 'button', role: 'menuitemradio', class: 'menu-item', 'aria-checked': String(f ? same(f, cur) : !cur),
+      onclick: () => setHeight(f),
+    }, h('span', { class: 'menu-check' }, (f ? same(f, cur) : !cur) ? '✓' : ''),
+      h('span', { class: 'height-item-text' }, label, hint ? h('small', {}, hint) : null),
+      h('span', { class: 'menu-meta' }, String(countFor(f))));
+
+    // Eigen grenzen, in cm.
+    const minIn = h('input', { type: 'number', min: '0', step: '5', inputmode: 'numeric', placeholder: '0',
+      value: cur && cur.min > 0 ? String(cur.min) : '' });
+    const maxIn = h('input', { type: 'number', min: '0', step: '5', inputmode: 'numeric', placeholder: 'geen',
+      value: cur && cur.max !== Infinity ? String(cur.max) : '' });
+    const apply = h('button', { type: 'submit', class: 'btn btn-primary' }, 'Toon');
+    const form = h('form', { class: 'height-custom', onsubmit: e => {
+      e.preventDefault();
+      let min = parseFloat(minIn.value.replace(',', '.')), max = parseFloat(maxIn.value.replace(',', '.'));
+      min = min > 0 ? min : 0;
+      max = max > 0 ? max : Infinity;
+      if (max < min) [min, max] = [max, min];
+      setHeight(min === 0 && max === Infinity ? null : { min, max });
+    } },
+      h('div', { class: 'menu-title' }, 'Of kies zelf (in cm)'),
+      h('div', { class: 'height-fields' },
+        h('label', { class: 'field' }, h('span', {}, 'Van'), minIn),
+        h('label', { class: 'field' }, h('span', {}, 'Tot'), maxIn),
+        apply));
+
+    heightMenu.replaceChildren(
+      h('div', { class: 'menu-title' }, 'Toon planten met hoogte'),
+      item(null, 'Alle planten'),
+      ...HEIGHT_PRESETS.map(p => item(presetFilter(p), p.label, p.hint)),
+      h('hr'),
+      form,
+    );
+    heightMenu.hidden = false;
+    const r = heightBtn.getBoundingClientRect();
+    const w = heightMenu.offsetWidth;
+    heightMenu.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+    heightMenu.style.top = (r.bottom + 6) + 'px';
+    heightBtn.setAttribute('aria-expanded', 'true');
+  }
+  function closeHeightMenu() {
+    heightMenu.hidden = true;
+    heightBtn.setAttribute('aria-expanded', 'false');
+  }
+  heightBtn.addEventListener('click', () => (heightMenu.hidden ? openHeightMenu() : closeHeightMenu()));
+  document.addEventListener('pointerdown', e => {
+    if (!heightMenu.hidden && !heightMenu.contains(e.target) && !heightBtn.contains(e.target)) closeHeightMenu();
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeHeightMenu(); });
+
+  function renderHeightButton() {
+    const f = editor.heightFilter;
+    $('height-label').textContent = heightLabel(f);
+    heightBtn.classList.toggle('active', !!f);
+  }
+
   function renderRecent() {
     const wrap = $('recent-chips');
     wrap.replaceChildren();
@@ -420,12 +524,13 @@ export function createPlanUI({ editor, getGarden, getLibraryItems, getItem, open
     $('empty-plan').hidden = !(inPlan && !editor.plan.placements.length && !showPicker && editor.tool !== 'place');
     $('editor-view').classList.toggle('has-selection', !!sel || showPicker || !!editor.getSelected());
     renderRecent();
-    if (!inPlan) hover(null);
+    renderHeightButton();
+    if (!inPlan) { hover(null); closeHeightMenu(); }
     onUpdate();
   }
 
   return {
     update, hover, enterPlan, enterGarden, latestPlan, newPlanDialog,
-    resetForGarden() { picker.open = false; picker.query = ''; $('picker-search').value = ''; closeMenu(); },
+    resetForGarden() { picker.open = false; picker.query = ''; $('picker-search').value = ''; closeMenu(); closeHeightMenu(); },
   };
 }

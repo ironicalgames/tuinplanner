@@ -10,14 +10,31 @@
 .mode-btn .chevron { opacity: .7; }
 #plan-name { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 
-.garden-tools, .plan-tools { display: flex; align-items: center; gap: 14px; flex: none; }
+/* Mogen afbreken naar een tweede rij in plaats van opzij te scrollen. */
+.garden-tools, .plan-tools { display: flex; align-items: center; gap: 14px; flex: 0 1 auto; flex-wrap: wrap; row-gap: 8px; min-width: 0; }
 .plan-tools { gap: 10px; }
+@media (max-width: 900px) {
+  .garden-tools, .plan-tools { gap: 6px; }
+  #plan-name { max-width: 110px; }
+}
 .plan-tools .tool-group, .plan-tools > .tool { flex: none; }
 .plan-tools > .tool { background: var(--bg-deep); }
 .plan-tools > .tool[aria-pressed="true"] { background: var(--paper); }
 .btn-add { min-height: 48px; }
 .btn-add[aria-pressed="true"] { background: var(--green-dark); }
-.recent-group { display: flex; gap: 6px; }
+.recent-group { display: flex; flex-wrap: wrap; gap: 6px; row-gap: 8px; }
+
+/* Hoogtefilter */
+.height-button { max-width: 200px; }
+.height-button.active { background: var(--green-soft); border-color: var(--green); color: var(--green-dark); }
+.height-button.active .kind-caption { color: var(--green-dark); }
+.height-menu { width: 300px; }
+.height-item-text { display: flex; flex-direction: column; line-height: 1.2; }
+.height-item-text small { font-size: 12px; font-weight: 400; color: var(--ink-soft); }
+.height-custom { padding: 0 6px 6px; }
+.height-custom .menu-title { padding-left: 6px; }
+.height-fields { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; }
+.height-fields .btn { min-height: 44px; }
 .swatch.round { border-radius: 50%; }
 
 /* Menu met plannen */

@@ -28,6 +28,11 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
+/** Valt een hoogte (cm) binnen de hoogtefilter? */
+export function inHeightRange(hgt, f) {
+  return (f.above ? hgt > f.min : hgt >= f.min) && hgt <= f.max;
+}
+
 export class Editor {
   /**
    * @param {object} o
@@ -39,8 +44,9 @@ export class Editor {
    * @param {()=>void} o.onTool       gereedschap is veranderd
    * @param {(id:string)=>object|null} o.getItem   bibliotheek-item opzoeken
    * @param {(pl:object|null, x:number, y:number)=>void} o.onHover  muis boven een element in het plan
+   * @param {(item:object)=>void} o.onHeightFilterCleared  hoogtefilter uitgezet omdat een nieuwe plant erbuiten viel
    */
-  constructor({ svg, wrap, hint, onChange, onSelect, onTool, getItem, onHover }) {
+  constructor({ svg, wrap, hint, onChange, onSelect, onTool, getItem, onHover, onHeightFilterCleared }) {
     this.svg = svg;
     this.wrap = wrap;
     this.hint = hint;
@@ -49,6 +55,8 @@ export class Editor {
     this.onTool = onTool;
     this.getItem = getItem || (() => null);
     this.onHover = onHover || (() => {});
+    this.onHeightFilterCleared = onHeightFilterCleared || (() => {});
+    this.heightFilter = null;  // { min, max } in cm: alleen planten in die hoogte tonen (plan)
 
     this.garden = null;
     this.mode = 'garden';
@@ -142,6 +150,7 @@ export class Editor {
   load(garden, { mode = 'garden', planId = null } = {}) {
     this.garden = garden;
     this.histories = new Map();
+    this.heightFilter = null;
     this.dimsKey = '';
     this.fitted = false;
     this.setMode(mode, planId);
@@ -228,8 +237,40 @@ export class Editor {
     const before = this.snapshot();
     this.plan.placements.push(pl);
     if (select) this.selectedId = pl.id;
+    // Valt de nieuwe plant buiten de hoogtefilter, dan zou ze meteen onzichtbaar zijn:
+    // zet de filter dan uit, zodat ze ziet wat ze net plaatste.
+    if (!this.isPlacementVisible(pl)) {
+      this.heightFilter = null;
+      this.onHeightFilterCleared(item);
+    }
     this.changed(before);
     return pl;
+  }
+
+  // ---------- Hoogtefilter (alleen in een plan) ----------
+  // { min, max, above? } in cm (max mag Infinity zijn), of null = alles tonen.
+  // above: true = strikt boven min (zodat vaste keuzes als 40–60 en 60–150 niet overlappen).
+  // Alleen planten worden gefilterd; materialen (potten, banken…) blijven altijd zichtbaar.
+
+  placementHeight(pl) {
+    const item = this.getItem(pl.itemId);
+    if (!item || item.category === 'materiaal' || !(item.height > 0)) return null;
+    return item.height;
+  }
+
+  isPlacementVisible(pl) {
+    const f = this.heightFilter;
+    if (!f) return true;
+    const hgt = this.placementHeight(pl);
+    return hgt == null || inHeightRange(hgt, f);
+  }
+
+  setHeightFilter(f) {
+    this.heightFilter = f;
+    const sel = this.mode === 'plan' ? this.getSelected() : null;
+    if (sel && !this.isPlacementVisible(sel)) this.selectedId = null;
+    this.render();
+    this.onSelect();
   }
 
   setActive(active) { this.active = active; }
@@ -288,13 +329,51 @@ export class Editor {
     if (before !== this.snapshot()) this.changed(before);
   }
 
-  updateGardenProps({ name, width, depth }) {
-    const before = this.snapshot();
-    this.garden.name = name;
-    this.garden.width = width;
-    this.garden.depth = depth;
-    this.changed(before);
+  /**
+   * Naam en afmetingen van de tuin aanpassen. Komt er ruimte bij (of gaat er af) aan de
+   * linker- of bovenkant (dx/dy), dan schuift alles mee — ook de planten in álle plannen —
+   * zodat alles op dezelfde plek in de echte tuin blijft staan.
+   * Ongedaan maken herstelt de hele tuin in één stap, in welke modus ze ook bezig is.
+   */
+  updateGardenProps({ name, width, depth, dx = 0, dy = 0 }) {
+    const g = this.garden;
+    const sizeChanged = width !== g.width || depth !== g.depth || dx || dy;
+    if (!sizeChanged) {
+      if (name === g.name) return;
+      const before = this.snapshot();
+      g.name = name;
+      this.changed(before);
+      return;
+    }
+    const before = this.fullSnapshot();
+    g.name = name;
+    g.width = width;
+    g.depth = depth;
+    if (dx || dy) {
+      for (const el of g.elements) translateElement(el, dx, dy);
+      for (const p of g.plans) for (const pl of p.placements) translateElement(pl, dx, dy);
+    }
+    // Oudere stappen in de andere geschiedenissen kennen de oude maat en posities niet;
+    // die zouden bij ongedaan maken alles door elkaar halen. Daarom: alleen deze ene stap bewaren.
+    this.histories = new Map([[this.mode === 'plan' ? this.plan.id : 'garden', this.history]]);
+    this.history.record(before);
+    this.touch();
+    this.render();
+    this.onChange();
+    this.onSelect();
     this.fit();
+  }
+
+  /** Elementen en plantjes die (deels) buiten een tuin van deze maat zouden vallen. */
+  countOutside(width, depth, dx = 0, dy = 0) {
+    const out = list => list.filter(el => {
+      const b = elementBounds(el);
+      return b.x + dx < 0 || b.y + dy < 0 || b.x + dx + b.w > width || b.y + dy + b.h > depth;
+    }).length;
+    return {
+      elements: out(this.garden.elements),
+      placements: this.garden.plans.reduce((n, p) => n + out(p.placements), 0),
+    };
   }
 
   deleteSelected() {
@@ -337,12 +416,15 @@ export class Editor {
 
   undo() {
     if (this.poly) { this.undoPolyPoint(); return; }
-    const s = this.history.undo(this.snapshot());
+    // Gaat de stap over de afmetingen, bewaar dan ook de hele tuin voor "opnieuw".
+    const next = this.history.past[this.history.past.length - 1];
+    const s = this.history.undo(this.isFullSnapshot(next) ? this.fullSnapshot() : this.snapshot());
     if (s != null) this.applyHistory(s);
   }
 
   redo() {
-    const s = this.history.redo(this.snapshot());
+    const next = this.history.future[this.history.future.length - 1];
+    const s = this.history.redo(this.isFullSnapshot(next) ? this.fullSnapshot() : this.snapshot());
     if (s != null) this.applyHistory(s);
   }
 
@@ -373,8 +455,31 @@ export class Editor {
     return JSON.stringify({ name: g.name, width: g.width, depth: g.depth, elements: g.elements });
   }
 
+  // Momentopname van de hele tuin (alle plannen), voor het aanpassen van de afmetingen.
+  fullSnapshot() {
+    const g = this.garden;
+    return JSON.stringify({
+      full: true, name: g.name, width: g.width, depth: g.depth, elements: g.elements,
+      plans: g.plans.map(p => ({ id: p.id, placements: p.placements })),
+    });
+  }
+
+  isFullSnapshot(s) { return typeof s === 'string' && s.startsWith('{"full":true'); }
+
   restoreSnapshot(s) {
-    Object.assign(this.mode === 'plan' ? this.plan : this.garden, JSON.parse(s));
+    const data = JSON.parse(s);
+    if (data.full) {
+      const g = this.garden;
+      g.name = data.name; g.width = data.width; g.depth = data.depth; g.elements = data.elements;
+      for (const ps of data.plans) {
+        const p = g.plans.find(x => x.id === ps.id);
+        if (p) p.placements = ps.placements;
+      }
+      // Na het terugzetten wijst this.plan nog naar hetzelfde object: goed.
+      this.fit();
+      return;
+    }
+    Object.assign(this.mode === 'plan' ? this.plan : this.garden, data);
   }
 
   applyHistory(s) {
@@ -406,6 +511,15 @@ export class Editor {
 
   select(id) {
     if (this.selectedId === id) return;
+    // Een verborgen plant kiezen (bv. vanuit de inhoudslijst): filter uit, anders is de selectie onzichtbaar.
+    if (id && this.mode === 'plan' && this.heightFilter) {
+      const pl = this.findEl(id);
+      if (pl && !this.isPlacementVisible(pl)) {
+        this.heightFilter = null;
+        this.render();
+        this.onHeightFilterCleared(this.getItem(pl.itemId) || { name: pl.ref.name });
+      }
+    }
     this.selectedId = id;
     if (id && this.mode === 'garden') {
       const el = this.findEl(id);
@@ -891,7 +1005,7 @@ export class Editor {
     this.gPlan.replaceChildren();
     if (this.mode !== 'plan') return;
     // Grote eerst, kleine erbovenop: zo blijft alles aantikbaar.
-    const list = [...this.plan.placements].sort((a, b) => b.w * b.h - a.w * a.h);
+    const list = this.plan.placements.filter(pl => this.isPlacementVisible(pl)).sort((a, b) => b.w * b.h - a.w * a.h);
     for (const pl of list) {
       const info = this.placementInfo(pl);
       const g = svgEl('g', { class: 'pl pl-' + info.category, 'data-id': pl.id }, this.gPlan);
@@ -962,7 +1076,7 @@ export class Editor {
   renderHighlight(o) {
     const hl = this.highlight;
     if (!hl) return;
-    const list = hl.itemId ? (this.mode === 'plan' ? this.plan.placements.filter(p => p.itemId === hl.itemId) : [])
+    const list = hl.itemId ? (this.mode === 'plan' ? this.plan.placements.filter(p => p.itemId === hl.itemId && this.isPlacementVisible(p)) : [])
       : this.items.filter(e => e.id === hl.id);
     for (const el of list) {
       const b = elementBounds(el);
@@ -980,6 +1094,7 @@ export class Editor {
 
   renderPlacementLabels(o) {
     for (const pl of this.plan.placements) {
+      if (!this.isPlacementVisible(pl)) continue;
       const p1 = this.toScreen(pl.x, pl.y), p2 = this.toScreen(pl.x + pl.w, pl.y + pl.h);
       const w = p2.x - p1.x, h = p2.y - p1.y;
       const text = this.placementInfo(pl).name;

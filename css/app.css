@@ -153,6 +153,8 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; margin: 0; }
   overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none;
 }
 .toolbar::-webkit-scrollbar { display: none; }
+/* Nooit opzij scrollen: wat niet past, schuift naar een tweede rij. */
+.toolbar { flex-wrap: wrap; row-gap: 8px; }
 .tool-group { display: flex; gap: 4px; padding: 3px; background: var(--bg-deep); border-radius: 14px; flex: none; }
 .tool {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
@@ -161,7 +163,38 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; margin: 0; }
   font: 500 12px var(--sans); cursor: pointer;
 }
 .tool[aria-pressed="true"] { background: var(--paper); color: var(--green-dark); box-shadow: var(--shadow); }
-.kind-group { display: flex; gap: 6px; flex: none; }
+.kind-button {
+  display: inline-flex; align-items: center; gap: 10px; flex: none;
+  min-height: 48px; padding: 0 12px 0 10px; max-width: 220px;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--paper);
+  color: var(--ink); cursor: pointer; text-align: left;
+}
+.kind-button[aria-expanded="true"] { border-color: var(--green); box-shadow: 0 0 0 2px var(--green) inset; }
+.kind-button .swatch { width: 24px; height: 24px; }
+.kind-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.kind-caption { font: 500 11px var(--sans); color: var(--ink-soft); }
+.kind-label { font: 600 15px var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kind-button .chevron { opacity: .7; flex: none; }
+.kind-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px; min-width: 0; width: 360px; }
+.kind-menu[hidden] { display: none; }
+.kind-option {
+  display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--paper);
+  font: 500 15px var(--sans); color: var(--ink); text-align: left; cursor: pointer;
+}
+.kind-option .swatch { width: 26px; height: 26px; }
+.kind-option[aria-checked="true"] { border-color: var(--green); box-shadow: 0 0 0 2px var(--green) inset; background: var(--green-soft); }
+@media (hover: hover) { .kind-option:hover { background: var(--bg); } }
+@media (max-width: 900px) {
+  /* iPad staand: iets compacter. Past het dan nog niet, dan komt er een tweede rij. */
+  .toolbar { gap: 6px; padding-left: 8px; padding-right: 8px; }
+  .tool-group { gap: 2px; }
+  .tool { min-width: 54px; padding: 4px 6px; }
+  .tool-solo { min-width: 0; padding: 4px 8px; }
+  .kind-button { max-width: 180px; gap: 6px; padding: 0 8px 0 8px; }
+  .mode-btn { padding: 0 10px; }
+}
+.tool-solo { flex: none; background: var(--bg-deep); min-width: 84px; }
 .chip {
   display: inline-flex; align-items: center; gap: 8px;
   min-height: 44px; padding: 0 14px 0 10px;
@@ -274,6 +307,9 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; margin: 0; }
 .dialog-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .field-wide { grid-column: 1 / -1; }
+.side-field[hidden] { display: none; }
+.side-choice { display: flex; gap: 8px; }
+.side-choice .chip { padding: 0 18px; }
 .compare { margin: 8px 0 12px; padding: 10px 14px; background: var(--bg); border-radius: 12px; }
 .compare dt { font-weight: 600; margin-top: 6px; }
 .compare dt:first-child { margin-top: 0; }

@@ -6,9 +6,10 @@
 
 import { CATALOG_PLANTS } from './catalog-plants.js';
 import { CATALOG_WOODY } from './catalog-woody.js';
+import { CATALOG_OWN } from './catalog-own.js';
 
-// 1 = eerste 25 voorbeelden, 2 = + 150 planten uit de catalogus
-export const SEED_VERSION = 2;
+// 1 = eerste 25 voorbeelden, 2 = + 150 planten uit de catalogus, 3 = + planten uit haar eigen tuinplan
+export const SEED_VERSION = 3;
 const T = '2026-11-28T00:00:00.000Z';
 
 const ex = (id, data) => ({
@@ -247,4 +248,4 @@ const FIRST_ITEMS = [
   }),
 ];
 
-export const EXAMPLE_ITEMS = [...FIRST_ITEMS, ...CATALOG_PLANTS, ...CATALOG_WOODY];
+export const EXAMPLE_ITEMS = [...FIRST_ITEMS, ...CATALOG_PLANTS, ...CATALOG_WOODY, ...CATALOG_OWN];

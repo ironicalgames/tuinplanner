@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="css/library.css">
   <link rel="stylesheet" href="css/plan.css">
   <link rel="stylesheet" href="css/overview.css">
+  <link rel="stylesheet" href="css/scene.css">
 </head>
 <body>
 
@@ -66,6 +67,10 @@
         <span id="save-status" class="save-status"></span>
       </div>
       <div class="topbar-actions">
+        <button class="btn btn-ghost" id="btn-scene" type="button" title="Bekijk hoe de tuin eruitziet, per maand">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span class="hide-narrow">Bekijk</span>
+        </button>
         <button class="btn btn-ghost btn-icon" id="btn-undo" type="button" aria-label="Ongedaan maken" title="Ongedaan maken">
           <svg class="ico" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>
         </button>
@@ -104,6 +109,14 @@
           <svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
           Toevoegen
         </button>
+        <button class="kind-button height-button" id="btn-height" type="button" aria-haspopup="true" aria-expanded="false" title="Toon alleen planten van een bepaalde hoogte">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/></svg>
+          <span class="kind-text">
+            <span class="kind-caption">Hoogte</span>
+            <span class="kind-label" id="height-label">Alle planten</span>
+          </span>
+          <svg class="ico ico-small chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
         <div class="recent-group" id="recent-chips" role="group" aria-label="Laatst gebruikt"></div>
       </div>
 
@@ -126,11 +139,24 @@
           <span>Vrije vorm</span>
         </button>
       </div>
-      <div class="kind-group" id="kind-chips" role="group" aria-label="Soort"></div>
+      <button class="kind-button" id="btn-kind" type="button" aria-haspopup="true" aria-expanded="false" title="Welke soort teken je?">
+        <span class="swatch" id="kind-swatch"></span>
+        <span class="kind-text">
+          <span class="kind-caption">Soort</span>
+          <span class="kind-label" id="kind-label"></span>
+        </span>
+        <svg class="ico ico-small chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <button class="tool tool-solo" id="btn-garden-size" type="button" title="Naam en afmetingen van de tuin aanpassen">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M3 9h18v6H3z"/><path d="M7 9v3M11 9v3M15 9v3M19 9v3"/></svg>
+        <span>Afmetingen</span>
+      </button>
       </div>
     </nav>
 
     <div class="plan-menu" id="plan-menu" role="menu" hidden></div>
+    <div class="plan-menu kind-menu" id="kind-menu" role="menu" aria-label="Soort" hidden></div>
+    <div class="plan-menu height-menu" id="height-menu" aria-label="Hoogte" hidden></div>
 
     <div class="workspace">
       <aside class="contents" id="contents" hidden>
@@ -338,6 +364,90 @@
         <button class="btn btn-primary btn-large" id="plans-new-empty" type="button">Maak een plan</button>
       </div>
     </main>
+  </section>
+
+  <!-- ============ Bekijk: de tuin als illustratie, per maand ============ -->
+  <section id="scene-view" class="view" hidden>
+    <header class="topbar">
+      <button class="btn btn-ghost" id="scene-back" type="button" aria-label="Terug naar het plan">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+        <span class="hide-narrow">Terug naar het plan</span>
+      </button>
+      <div class="topbar-title"><span class="scene-title" id="scene-title"></span></div>
+      <div class="scene-viewswitch" role="group" aria-label="Weergave">
+        <button type="button" class="mode-btn" data-scene-view="top">Van boven</button>
+        <button type="button" class="mode-btn" data-scene-view="front">Vooraanzicht</button>
+      </div>
+    </header>
+
+    <div class="scene-controls">
+      <div class="scene-months">
+        <button class="btn btn-icon" id="scene-play" type="button" aria-pressed="false" aria-label="Speel het jaar af" title="Speel het jaar af">
+          <svg class="ico ico-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>
+          <svg class="ico ico-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>
+        </button>
+        <button class="btn btn-ghost btn-icon" id="scene-prev" type="button" aria-label="Vorige maand">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <div class="scene-slider">
+          <input type="range" id="scene-month" min="1" max="12" step="1" value="6" aria-label="Maand">
+          <div class="scene-ticks" aria-hidden="true"><span>jan</span><span>feb</span><span>mrt</span><span>apr</span><span>mei</span><span>jun</span><span>jul</span><span>aug</span><span>sep</span><span>okt</span><span>nov</span><span>dec</span></div>
+        </div>
+        <button class="btn btn-ghost btn-icon" id="scene-next" type="button" aria-label="Volgende maand">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+      <div class="scene-options">
+        <div class="scene-seg" role="group" aria-label="Groei">
+          <button type="button" data-scene-grow="1">Volgroeid</button>
+          <button type="button" data-scene-grow="0">Na 1 jaar</button>
+        </div>
+        <label class="scene-select" id="scene-top-opts">
+          <span>Zuiden ligt</span>
+          <select id="scene-south">
+            <option value="top">boven</option>
+            <option value="right">rechts</option>
+            <option value="bottom">onder</option>
+            <option value="left">links</option>
+          </select>
+        </label>
+        <div class="scene-front-opts" id="scene-front-opts" hidden>
+          <label class="scene-select">
+            <span>Gezien vanaf</span>
+            <select id="scene-side">
+              <option value="bottom">onderkant</option>
+              <option value="top">bovenkant</option>
+              <option value="left">links</option>
+              <option value="right">rechts</option>
+            </select>
+          </label>
+          <div class="scene-seg" role="group" aria-label="Ooghoogte">
+            <button type="button" data-scene-eye="stand">Staand</button>
+            <button type="button" data-scene-eye="window">Vanuit een raam</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="scene-head">
+      <h2 id="scene-month-name">Juni</h2>
+      <p id="scene-sub"></p>
+    </div>
+    <div class="scene-stage" id="scene-stage">
+      <svg id="scene-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="scene-info" id="scene-info" hidden>
+        <div class="scene-info-pic" id="scene-info-pic"></div>
+        <div class="scene-info-text">
+          <h3 id="scene-info-name"></h3>
+          <p class="scene-info-latin" id="scene-info-latin"></p>
+          <p id="scene-info-facts"></p>
+          <p class="scene-info-now" id="scene-info-now"></p>
+        </div>
+        <button class="btn btn-ghost btn-icon" id="scene-info-close" type="button" aria-label="Sluiten">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+    </div>
   </section>
 
   <!-- ============ Dialoogvensters ============ -->

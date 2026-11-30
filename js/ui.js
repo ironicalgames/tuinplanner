@@ -81,7 +81,9 @@ export function alertDialog(title, message) {
 }
 
 // Formulier voor naam + afmetingen van een tuin.
-export async function gardenFormDialog({ title, okLabel, name = '', widthM = '', depthM = '' }) {
+// Met `editing: true` (bestaande tuin) vraagt het formulier ook aan welke kant er ruimte
+// bij komt of af gaat, maar pas zodra een maat echt veranderd is.
+export async function gardenFormDialog({ title, okLabel, name = '', widthM = '', depthM = '', editing = false }) {
   const wrap = document.createElement('div');
   wrap.className = 'form-grid';
   wrap.innerHTML = `
@@ -98,10 +100,54 @@ export async function gardenFormDialog({ title, okLabel, name = '', widthM = '',
       <input type="number" name="depth" required min="1" max="500" step="0.1" inputmode="decimal">
     </label>
     <p class="field-help field-wide">De breedte is van links naar rechts, de diepte van boven naar onder op het scherm. Je kan dit later nog aanpassen.</p>
+    ${editing ? `
+    <div class="field field-wide side-field" data-for="width" hidden>
+      <span class="side-label"></span>
+      <div class="side-choice" role="group">
+        <button type="button" class="chip" data-side="end" aria-pressed="true">Rechts</button>
+        <button type="button" class="chip" data-side="start" aria-pressed="false">Links</button>
+      </div>
+    </div>
+    <div class="field field-wide side-field" data-for="depth" hidden>
+      <span class="side-label"></span>
+      <div class="side-choice" role="group">
+        <button type="button" class="chip" data-side="end" aria-pressed="true">Onderaan</button>
+        <button type="button" class="chip" data-side="start" aria-pressed="false">Bovenaan</button>
+      </div>
+    </div>` : ''}
   `;
   wrap.querySelector('[name=name]').value = name;
   wrap.querySelector('[name=width]').value = widthM;
   wrap.querySelector('[name=depth]').value = depthM;
+
+  const readCm = field => Math.round(parseFloat(wrap.querySelector(`[name=${field}]`).value.replace(',', '.')) * 100);
+  const origCm = { width: Math.round(parseFloat(widthM) * 100), depth: Math.round(parseFloat(depthM) * 100) };
+  const sides = { width: 'end', depth: 'end' };
+  if (editing) {
+    // Toon de kant-keuze alleen als de maat verandert, met een passende vraag.
+    const refresh = () => {
+      for (const field of ['width', 'depth']) {
+        const box = wrap.querySelector(`.side-field[data-for=${field}]`);
+        const v = readCm(field);
+        const diff = v > 0 ? v - origCm[field] : 0;
+        box.hidden = !diff;
+        const what = field === 'width' ? 'breedte' : 'diepte';
+        box.querySelector('.side-label').textContent =
+          diff > 0 ? `Aan welke kant komt de extra ${what} erbij?` : `Aan welke kant gaat er ${what} af?`;
+      }
+    };
+    for (const field of ['width', 'depth']) {
+      wrap.querySelector(`[name=${field}]`).addEventListener('input', refresh);
+      const box = wrap.querySelector(`.side-field[data-for=${field}]`);
+      for (const b of box.querySelectorAll('[data-side]')) {
+        b.addEventListener('click', () => {
+          sides[field] = b.dataset.side;
+          for (const o of box.querySelectorAll('[data-side]')) o.setAttribute('aria-pressed', String(o === b));
+        });
+      }
+    }
+    refresh();
+  }
 
   const result = await showDialog({
     title,
@@ -119,8 +165,11 @@ export async function gardenFormDialog({ title, okLabel, name = '', widthM = '',
   if (result !== 'ok') return null;
   return {
     name: wrap.querySelector('[name=name]').value.trim(),
-    widthCm: Math.round(parseFloat(wrap.querySelector('[name=width]').value.replace(',', '.')) * 100),
-    depthCm: Math.round(parseFloat(wrap.querySelector('[name=depth]').value.replace(',', '.')) * 100),
+    widthCm: readCm('width'),
+    depthCm: readCm('depth'),
+    // 'start' = links/bovenaan: dan schuift alles mee, zodat het op dezelfde plek in de echte tuin blijft.
+    widthSide: sides.width,
+    depthSide: sides.depth,
   };
 }
 

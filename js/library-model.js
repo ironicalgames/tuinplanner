@@ -106,7 +106,8 @@ export function newLibraryItem(category = 'plant') {
     description: '',
     notes: '',
     color: DEFAULT_COLOR[category],
-    spread: category === 'boom' ? 400 : category === 'struik' ? 120 : 50,
+    // Standaardbreedte voor een nieuw item (aanpasbaar): vaste planten 40 cm.
+    spread: category === 'boom' ? 400 : category === 'struik' ? 120 : category === 'plant' ? 40 : 50,
     depth: 50,
     shape: 'circle',
     height: category === 'boom' ? 500 : category === 'struik' ? 150 : 50,
